@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>React Element Locator Demo</title><script defer="defer" src="bundle.b0b96acb.js"></script><style data-highlight-style="react-element-locator">
+/* [react-element-locator] custom highlight style */
+
+/* ---- 盒模型高亮配色 ---- */
+.code-inspector-container .margin-overlay {
+  border-color: rgba(249, 168, 37, 0.55) !important;
+}
+.code-inspector-container .border-overlay {
+  border-color: rgba(249, 168, 37, 0.75) !important;
+}
+.code-inspector-container .padding-overlay {
+  border-color: rgba(137, 207, 112, 0.55) !important;
+}
+.code-inspector-container .content-overlay {
+  background: rgba(64, 150, 255, 0.20) !important;
+}
+
+/* ---- 元素信息标签 ---- */
+.element-info-content {
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.18) !important;
+}
+.element-name .element-title {
+  color: #1677ff !important;
+}
+.element-name .element-tip {
+  color: #8c8c8c !important;
+}
+.path-line {
+  color: #595959 !important;
+}
+
+/* ---- 右下角常驻开关 ---- */
+.inspector-switch {
+  top: auto !important;
+  bottom: 24px !important;
+  left: auto !important;
+  right: 24px !important;
+  transform: none !important;
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  background: rgba(255,255,255,0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.06) !important;
+  font-size: 20px !important;
+  transition: all 0.25s ease !important;
+  cursor: pointer !important;
+  user-select: none !important;
+}
+.inspector-switch:hover {
+  box-shadow: 0 4px 20px rgba(0,0,0,0.18), 0 0 0 1px rgba(22,119,255,0.2) !important;
+  transform: scale(1.06) !important;
+}
+.active-inspector-switch {
+  color: #1677ff !important;
+  background: rgba(22,119,255,0.08) !important;
+  box-shadow: 0 2px 16px rgba(22,119,255,0.25), 0 0 0 2px rgba(22,119,255,0.35) !important;
+}
+.active-inspector-switch:hover {
+  box-shadow: 0 4px 24px rgba(22,119,255,0.35), 0 0 0 2px rgba(22,119,255,0.45) !important;
+}
+.move-inspector-switch {
+  cursor: grabbing !important;
+  opacity: 0.85 !important;
+}
+</style>
+</head><body><div id="root"></div></body></html>

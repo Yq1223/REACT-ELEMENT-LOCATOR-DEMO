@@ -1,0 +1,10 @@
+{
+  "name": "react-element-locator",
+  "version": "1.0.0",
+  "description": "注入 data-unique-key 并结合 code-inspector-plugin 实现点击跳转 IDE",
+  "main": "src/index.js",
+  "license": "MIT",
+  "peerDependencies": {
+    "code-inspector-plugin": ">=0.15.0"
+  }
+}
