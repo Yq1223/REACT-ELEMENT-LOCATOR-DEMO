@@ -24,8 +24,8 @@ const { babelPlugins: locatorBabelPlugins, webpackPlugins: locatorWebpackPlugins
     },
     highlightStyle: 'modern',            // "modern" | "antd" | "default" | 自定义
     menuItems: [
-      { id: 'locator',  label: '元素定位', icon: '🔍', enabled: true },
-      { id: 'tracking', label: '埋点标注', icon: '📌', enabled: true },
+      { id: 'locator',  label: '元素定位', icon: '🔍', enabled: false },
+      { id: 'tracking', label: '埋点标注', icon: '📌', enabled: false },
       // 可以继续扩展更多菜单项...
       // { id: 'perf',  label: '性能检测', icon: '⚡', enabled: false },
     ],

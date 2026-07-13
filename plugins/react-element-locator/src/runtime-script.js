@@ -4,6 +4,8 @@
  * 注入到页面的运行时脚本，提供：
  *  1. 右下角扩展菜单面板（可扩展多个功能项）
  *  2. 点击元素弹出 Popover 录入埋点信息（替代直接跳转 IDE）
+ *  3. 鼠标悬停元素高亮 + 信息提示
+ *  4. 选中元素持久高亮 + Popover 箭头指向
  *
  * 通过 HTML 中的 <script data-locator-runtime> 标签注入。
  */
@@ -22,8 +24,8 @@
   } catch (_) { /* ignore */ }
 
   var MENU_ITEMS = CONFIG.menuItems || [
-    { id: 'locator',  label: '元素定位', icon: '🔍', enabled: true },
-    { id: 'tracking', label: '埋点标注', icon: '📌', enabled: true },
+    { id: 'locator',  label: '元素定位', icon: '🔍', enabled: false },
+    { id: 'tracking', label: '埋点标注', icon: '📌', enabled: false },
   ];
 
   /* ================================================================== */
@@ -34,6 +36,7 @@
     locatorActive: false,   // 元素定位模式是否激活
     menuOpen: false,        // 菜单面板是否展开
     activePopover: null,    // 当前打开的 Popover DOM
+    hoveredEl: null,        // 当前悬停的元素
   };
 
   /* ================================================================== */
@@ -44,8 +47,8 @@
 /* ---- 菜单面板 ---- */\n\
 .locator-menu-panel {\n\
   position: fixed;\n\
-  bottom: 76px;\n\
-  right: 24px;\n\
+  top: 0;\n\
+  left: 0;\n\
   background: rgba(255,255,255,0.96);\n\
   backdrop-filter: blur(16px);\n\
   -webkit-backdrop-filter: blur(16px);\n\
@@ -94,6 +97,87 @@
   height: 1px;\n\
   background: #f0f0f0;\n\
   margin: 4px 8px;\n\
+}\n\
+\n\
+/* ---- 悬停高亮 ---- */\n\
+.locator-hover-overlay {\n\
+  position: fixed;\n\
+  pointer-events: none;\n\
+  z-index: 2147483644;\n\
+  border: 2px solid rgba(22,119,255,0.6);\n\
+  background: rgba(22,119,255,0.06);\n\
+  border-radius: 3px;\n\
+  transition: top 0.06s ease, left 0.06s ease, width 0.06s ease, height 0.06s ease;\n\
+  opacity: 0;\n\
+}\n\
+.locator-hover-overlay.visible {\n\
+  opacity: 1;\n\
+}\n\
+.locator-hover-info {\n\
+  position: fixed;\n\
+  pointer-events: none;\n\
+  z-index: 2147483644;\n\
+  background: #1677ff;\n\
+  color: #fff;\n\
+  font-size: 11px;\n\
+  font-family: "SF Mono", "Fira Code", "Consolas", monospace;\n\
+  padding: 3px 10px;\n\
+  border-radius: 4px;\n\
+  white-space: nowrap;\n\
+  opacity: 0;\n\
+  transition: opacity 0.1s;\n\
+  box-shadow: 0 2px 8px rgba(22,119,255,0.3);\n\
+}\n\
+.locator-hover-info.visible {\n\
+  opacity: 1;\n\
+}\n\
+\n\
+/* ---- 选中元素高亮 ---- */\n\
+.locator-selected-overlay {\n\
+  position: absolute;\n\
+  pointer-events: none;\n\
+  z-index: 2147483643;\n\
+  border: 2px solid #1677ff;\n\
+  background: rgba(22,119,255,0.08);\n\
+  border-radius: 3px;\n\
+  box-shadow: 0 0 0 1px rgba(22,119,255,0.25), 0 0 16px rgba(22,119,255,0.18);\n\
+  animation: locator-selected-pulse 1.5s ease-in-out infinite;\n\
+}\n\
+@keyframes locator-selected-pulse {\n\
+  0%, 100% { box-shadow: 0 0 0 1px rgba(22,119,255,0.25), 0 0 16px rgba(22,119,255,0.18); }\n\
+  50% { box-shadow: 0 0 0 2px rgba(22,119,255,0.35), 0 0 24px rgba(22,119,255,0.25); }\n\
+}\n\
+\n\
+/* ---- Popover 箭头 ---- */\n\
+.locator-popover-arrow {\n\
+  position: absolute;\n\
+  width: 12px;\n\
+  height: 12px;\n\
+  pointer-events: none;\n\
+}\n\
+.locator-popover-arrow::before {\n\
+  content: "";\n\
+  position: absolute;\n\
+  width: 12px;\n\
+  height: 12px;\n\
+  background: rgba(255,255,255,0.98);\n\
+  transform: rotate(45deg);\n\
+}\n\
+.locator-popover-arrow.arrow-top {\n\
+  top: -6px;\n\
+}\n\
+.locator-popover-arrow.arrow-top::before {\n\
+  top: 3px;\n\
+  left: 0;\n\
+  box-shadow: -2px -2px 4px rgba(0,0,0,0.06);\n\
+}\n\
+.locator-popover-arrow.arrow-bottom {\n\
+  bottom: -6px;\n\
+}\n\
+.locator-popover-arrow.arrow-bottom::before {\n\
+  bottom: 3px;\n\
+  left: 0;\n\
+  box-shadow: 2px 2px 4px rgba(0,0,0,0.06);\n\
 }\n\
 \n\
 /* ---- Popover ---- */\n\
@@ -321,10 +405,23 @@
   }
 
   /* ================================================================== */
+  /*  悬停 & 选中遮罩层                                                 */
+  /* ================================================================== */
+
+  var hoverOverlay = createElement('div', { className: 'locator-hover-overlay' });
+  var hoverInfo = createElement('div', { className: 'locator-hover-info' });
+  var selectedOverlay = createElement('div', { className: 'locator-selected-overlay' });
+  selectedOverlay.style.display = 'none';
+
+  document.body.appendChild(hoverOverlay);
+  document.body.appendChild(hoverInfo);
+  document.body.appendChild(selectedOverlay);
+
+  /* ================================================================== */
   /*  右下角主按钮 + 菜单面板                                            */
   /* ================================================================== */
 
-  // 主按钮（复用 code-inspector-plugin 的 .inspector-switch 或自建）
+  // 主按钮
   var mainBtn = createElement('div', {
     className: 'locator-main-btn',
     textContent: '⚙',
@@ -349,6 +446,65 @@
     zIndex: '2147483647',
     transition: 'all 0.25s ease',
     userSelect: 'none',
+  });
+
+  // ---- 拖拽功能 ----
+  var dragState = {
+    dragging: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    startLeft: 0,
+    startTop: 0,
+  };
+
+  mainBtn.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    // 关闭已打开的菜单
+    if (state.menuOpen) {
+      state.menuOpen = false;
+      menuPanel.classList.remove('visible');
+      document.removeEventListener('click', closeMenuOnOutside, true);
+    }
+    dragState.dragging = true;
+    dragState.moved = false;
+    dragState.startX = e.clientX;
+    dragState.startY = e.clientY;
+
+    var rect = mainBtn.getBoundingClientRect();
+    dragState.startLeft = rect.left;
+    dragState.startTop = rect.top;
+
+    mainBtn.style.bottom = 'auto';
+    mainBtn.style.right = 'auto';
+    mainBtn.style.left = rect.left + 'px';
+    mainBtn.style.top = rect.top + 'px';
+    mainBtn.style.transition = 'none';
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (!dragState.dragging) return;
+
+    var dx = e.clientX - dragState.startX;
+    var dy = e.clientY - dragState.startY;
+
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      dragState.moved = true;
+    }
+
+    if (dragState.moved) {
+      var newLeft = Math.max(0, Math.min(dragState.startLeft + dx, window.innerWidth - 44));
+      var newTop = Math.max(0, Math.min(dragState.startTop + dy, window.innerHeight - 44));
+      mainBtn.style.left = newLeft + 'px';
+      mainBtn.style.top = newTop + 'px';
+    }
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!dragState.dragging) return;
+    dragState.dragging = false;
+    mainBtn.style.transition = 'all 0.25s ease';
   });
 
   // 菜单面板
@@ -388,6 +544,12 @@
     var locatorItem = MENU_ITEMS.find(function (i) { return i.id === 'locator'; });
     state.locatorActive = locatorItem ? locatorItem.enabled : false;
     updateMainBtnStyle();
+    // 关闭定位时清理所有遮罩
+    if (!state.locatorActive) {
+      hideHover();
+      closePopover();
+      selectedOverlay.style.display = 'none';
+    }
   }
 
   function updateMainBtnStyle() {
@@ -404,9 +566,22 @@
 
   function toggleMenu() {
     state.menuOpen = !state.menuOpen;
+    if (state.menuOpen) {
+      // 动态定位菜单面板到按钮附近
+      var btnRect = mainBtn.getBoundingClientRect();
+      var menuH = menuPanel.offsetHeight || 200;
+      var menuW = menuPanel.offsetWidth || 180;
+
+      var menuTop = btnRect.top - menuH - 8;
+      if (menuTop < 8) menuTop = btnRect.bottom + 8;
+      var menuLeft = btnRect.right - menuW;
+      menuLeft = Math.max(8, Math.min(menuLeft, window.innerWidth - menuW - 8));
+
+      menuPanel.style.top = menuTop + 'px';
+      menuPanel.style.left = menuLeft + 'px';
+    }
     menuPanel.classList.toggle('visible', state.menuOpen);
     if (state.menuOpen) {
-      // 点击外部关闭
       setTimeout(function () {
         document.addEventListener('click', closeMenuOnOutside, true);
       }, 0);
@@ -424,11 +599,11 @@
   }
 
   mainBtn.addEventListener('click', function (e) {
+    if (dragState.moved) return;
     e.stopPropagation();
     toggleMenu();
   });
 
-  // hover 效果
   mainBtn.addEventListener('mouseenter', function () {
     mainBtn.style.transform = 'scale(1.06)';
     mainBtn.style.boxShadow = state.locatorActive
@@ -444,20 +619,98 @@
   document.body.appendChild(menuPanel);
 
   /* ================================================================== */
+  /*  鼠标悬停高亮                                                       */
+  /* ================================================================== */
+
+  function hideHover() {
+    state.hoveredEl = null;
+    hoverOverlay.classList.remove('visible');
+    hoverInfo.classList.remove('visible');
+  }
+
+  function showHover(targetEl) {
+    var rect = targetEl.getBoundingClientRect();
+
+    // 定位高亮框
+    hoverOverlay.style.top = rect.top + 'px';
+    hoverOverlay.style.left = rect.left + 'px';
+    hoverOverlay.style.width = rect.width + 'px';
+    hoverOverlay.style.height = rect.height + 'px';
+    hoverOverlay.classList.add('visible');
+
+    // 解析元素信息
+    var uniqueKey = targetEl.getAttribute('data-unique-key') || '';
+    var parts = uniqueKey.split(':');
+    var elemName = parts[2] || targetEl.tagName.toLowerCase();
+    var filePath = parts[0] || '';
+    var line = parts[1] || '';
+    hoverInfo.textContent = '<' + elemName + '>  ' + filePath + ':' + line;
+
+    // 定位信息标签（默认在元素上方，空间不够则放下方）
+    var infoTop = rect.top - 26;
+    if (infoTop < 4) infoTop = rect.bottom + 6;
+    hoverInfo.style.top = infoTop + 'px';
+
+    var infoLeft = rect.left;
+    // 防止右溢出
+    var infoWidth = hoverInfo.offsetWidth || 120;
+    if (infoLeft + infoWidth > window.innerWidth - 8) {
+      infoLeft = window.innerWidth - infoWidth - 8;
+    }
+    hoverInfo.style.left = Math.max(4, infoLeft) + 'px';
+    hoverInfo.classList.add('visible');
+
+    state.hoveredEl = targetEl;
+  }
+
+  document.addEventListener('mouseover', function (e) {
+    if (!state.locatorActive) return;
+    // Popover 打开时不显示悬停
+    if (state.activePopover) return;
+
+    var target = e.target.closest('[data-unique-key]');
+    if (!target) {
+      hideHover();
+      return;
+    }
+
+    // 同一元素不重复处理
+    if (state.hoveredEl === target) return;
+
+    showHover(target);
+  }, true);
+
+  document.addEventListener('mouseout', function (e) {
+    if (!state.locatorActive) return;
+    if (!state.hoveredEl) return;
+
+    var target = e.target.closest('[data-unique-key]');
+    if (!target) return;
+
+    // 移动到子元素时不隐藏
+    var related = e.relatedTarget;
+    if (related && target.contains(related)) return;
+
+    hideHover();
+  }, true);
+
+  /* ================================================================== */
   /*  Popover — 埋点信息录入                                            */
   /* ================================================================== */
 
-  var trackingData = {}; // 存储所有埋点数据
+  var trackingData = {};
 
   function closePopover() {
     if (state.activePopover) {
       state.activePopover.remove();
       state.activePopover = null;
     }
+    selectedOverlay.style.display = 'none';
   }
 
   function showPopover(targetEl) {
     closePopover();
+    hideHover();
 
     var uniqueKey = targetEl.getAttribute('data-unique-key');
     if (!uniqueKey) return;
@@ -467,13 +720,11 @@
     var line = parts[1] || '';
     var elemName = parts[2] || '';
 
-    // 已有数据回填
     var existing = trackingData[uniqueKey] || {};
 
     // Popover 容器
     var popover = createElement('div', { className: 'locator-popover' });
 
-    // 定位：挂在 targetEl 上
     var rect = targetEl.getBoundingClientRect();
     var scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
@@ -485,9 +736,11 @@
     var popH = popover.offsetHeight || 300;
 
     // 计算位置（优先下方，空间不够放上方）
-    var top = rect.bottom + scrollTop + 8;
+    var popoverBelow = true;
+    var top = rect.bottom + scrollTop + 12; // 留出箭头空间
     if (top + popH > scrollTop + window.innerHeight) {
-      top = rect.top + scrollTop - popH - 8;
+      top = rect.top + scrollTop - popH - 12;
+      popoverBelow = false;
     }
     var left = rect.left + scrollLeft + (rect.width - popW) / 2;
     left = Math.max(scrollLeft + 8, Math.min(left, scrollLeft + window.innerWidth - popW - 8));
@@ -495,6 +748,25 @@
     popover.style.top = top + 'px';
     popover.style.left = left + 'px';
     popover.style.visibility = '';
+
+    // ---- 箭头 ----
+    var arrow = createElement('div', {
+      className: 'locator-popover-arrow ' + (popoverBelow ? 'arrow-top' : 'arrow-bottom'),
+    });
+    var targetCenterX = rect.left + scrollLeft + rect.width / 2;
+    var arrowLeft = targetCenterX - left;
+    arrowLeft = Math.max(16, Math.min(arrowLeft, popW - 16));
+    arrow.style.left = arrowLeft + 'px';
+    popover.appendChild(arrow);
+
+    // ---- 选中元素高亮 ----
+    var scrollTop2 = scrollTop; // 捕获到闭包
+    var scrollLeft2 = scrollLeft;
+    selectedOverlay.style.top = (rect.top + scrollTop2) + 'px';
+    selectedOverlay.style.left = (rect.left + scrollLeft2) + 'px';
+    selectedOverlay.style.width = rect.width + 'px';
+    selectedOverlay.style.height = rect.height + 'px';
+    selectedOverlay.style.display = 'block';
 
     // ---- 标题 ----
     var titleRow = createElement('div', { className: 'locator-popover-title' }, [
@@ -535,7 +807,6 @@
       style: isTask ? '' : 'display:none;',
     });
 
-    // 节点类型选择
     var nodeTypeLabel = createElement('span', {
       className: 'locator-field-label',
       textContent: '节点类型',
@@ -564,7 +835,6 @@
       tagGroup,
     ]));
 
-    // 任务类型输入
     var taskTypeLabel = createElement('span', {
       className: 'locator-field-label',
       textContent: '任务类型',
@@ -614,18 +884,15 @@
     // ---- 操作按钮 ----
     var actions = createElement('div', { className: 'locator-actions' });
 
-    // 跳转 IDE 按钮
     var jumpBtn = createElement('button', {
       className: 'locator-btn-jump',
       textContent: '↗ 跳转 IDE',
       onClick: function () {
-        // 触发 code-inspector-plugin 的跳转
         closePopover();
         triggerIDEJump(targetEl);
       },
     });
 
-    // 保存按钮
     var saveBtn = createElement('button', {
       className: 'locator-btn locator-btn-primary',
       textContent: '保存',
@@ -639,10 +906,8 @@
         }
         trackingData[uniqueKey] = data;
 
-        // 标记已标注
         targetEl.setAttribute('data-tracking-set', 'true');
 
-        // 自定义事件，方便外部监听
         window.dispatchEvent(new CustomEvent('locator-tracking-save', {
           detail: { uniqueKey: uniqueKey, data: data },
         }));
@@ -651,7 +916,6 @@
       },
     });
 
-    // 取消按钮
     var cancelBtn = createElement('button', {
       className: 'locator-btn locator-btn-ghost',
       textContent: '取消',
@@ -683,20 +947,44 @@
   /* ================================================================== */
 
   function triggerIDEJump(el) {
-    // code-inspector-plugin 通过 data-inspector 属性跳转
-    // 如果存在，触发其内置行为
-    var inspectorAttr = el.getAttribute('data-inspector');
-    if (inspectorAttr) {
-      // 构造跳转 URL
-      try {
-        var info = JSON.parse(inspectorAttr);
-        var url = 'vscode://file/' + info.path + ':' + info.line;
-        window.open(url, '_blank');
-      } catch (_) {
-        // fallback: 触发 click 让 code-inspector-plugin 处理
-        el.click();
+    var filePath, line, column;
+
+    // 优先读取 code-inspector-plugin 注入的属性
+    // data-insp-path 格式: fullPath:line:column:elementName
+    var inspAttr = el.getAttribute('data-insp-path');
+    if (inspAttr) {
+      var parts = inspAttr.split(':');
+      // 最后三段是 line:column:name，再往前都是 path（path 可能含冒号，如 Windows 盘符 C:）
+      line = parts[parts.length - 3];
+      column = parts[parts.length - 2];
+      var name = parts[parts.length - 1];
+      filePath = parts.slice(0, parts.length - 3).join(':');
+    }
+
+    // fallback: 从 data-unique-key 解析（格式: filePath:line:elementName）
+    if (!filePath) {
+      var uniqueKey = el.getAttribute('data-unique-key');
+      if (uniqueKey) {
+        var ukParts = uniqueKey.split(':');
+        filePath = ukParts[0] || '';
+        line = ukParts[1] || '';
+        column = '1';
       }
     }
+
+    if (!filePath || !line) return;
+
+    // 方式1：通过 code-inspector-plugin 本地服务打开 IDE（默认端口 5678）
+    var port = 5678;
+    var queryUrl = 'http://localhost:' + port + '/?file=' + encodeURIComponent(filePath) + '&line=' + line + '&column=' + (column || '1');
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', queryUrl, true);
+    xhr.send();
+    xhr.addEventListener('error', function () {
+      // 方式2：尝试 vscode:// 协议
+      var vscodeUrl = 'vscode://file/' + filePath + ':' + line + ':' + (column || '1');
+      window.open(vscodeUrl, '_blank');
+    });
   }
 
   /* ================================================================== */
@@ -706,7 +994,6 @@
   document.addEventListener('click', function (e) {
     if (!state.locatorActive) return;
 
-    // 找到最近的有 data-unique-key 的元素
     var target = e.target.closest('[data-unique-key]');
     if (!target) return;
 
